@@ -115,86 +115,65 @@
   </footer>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// Animated 3D DNA double helix background
+// Many animated 2D DNA strands across the whole website
 (function(){
   var canvas=document.getElementById('dna-bg');
-  var renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-  var scene=new THREE.Scene();
-  var camera=new THREE.PerspectiveCamera(55,1,0.1,100);
-  camera.position.set(0,0,26);
-
-  var dna=new THREE.Group();
-  var pairs=64, radius=3.4, height=34;
-  var geoSphere=new THREE.SphereGeometry(0.32,20,20);
-  var matA=new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0ea5e9,emissiveIntensity:0.55,roughness:0.25,metalness:0.4});
-  var matB=new THREE.MeshStandardMaterial({color:0xa78bfa,emissive:0x8b5cf6,emissiveIntensity:0.55,roughness:0.25,metalness:0.4});
-  var matRung=new THREE.MeshStandardMaterial({color:0x2dd4bf,emissive:0x14b8a6,emissiveIntensity:0.35,roughness:0.4,metalness:0.3,transparent:true,opacity:0.75});
-  var rungGeo=new THREE.CylinderGeometry(0.07,0.07,radius*2,8);
-
-  for(var i=0;i<pairs;i++){
-    var t=i/(pairs-1);
-    var angle=t*Math.PI*7;
-    var y=(t-0.5)*height;
-    var x1=Math.cos(angle)*radius, z1=Math.sin(angle)*radius;
-    var x2=Math.cos(angle+Math.PI)*radius, z2=Math.sin(angle+Math.PI)*radius;
-    var s1=new THREE.Mesh(geoSphere,matA); s1.position.set(x1,y,z1); dna.add(s1);
-    var s2=new THREE.Mesh(geoSphere,matB); s2.position.set(x2,y,z2); dna.add(s2);
-    if(i%2===0){
-      var rung=new THREE.Mesh(rungGeo,matRung);
-      rung.position.set(0,y,0);
-      rung.rotation.z=Math.PI/2;
-      rung.rotation.y=-angle;
-      dna.add(rung);
+  var ctx=canvas.getContext('2d');
+  var W,H,strands=[],particles=[];
+  var colors=[['#38bdf8','#a78bfa'],['#2dd4bf','#38bdf8'],['#f472b6','#a78bfa'],['#facc15','#2dd4bf']];
+  function makeStrands(){
+    strands=[];
+    var count=Math.max(7,Math.round(W/170));
+    for(var i=0;i<count;i++){
+      strands.push({
+        x:(i+0.5)*(W/count)+(Math.random()-0.5)*60,
+        amp:26+Math.random()*30,
+        len:H+240,
+        speed:0.5+Math.random()*0.9,
+        phase:Math.random()*Math.PI*2,
+        tilt:(Math.random()-0.5)*0.35,
+        pair:colors[i%colors.length],
+        alpha:0.35+Math.random()*0.4,
+        r:3.5+Math.random()*3
+      });
     }
+    particles=[];
+    for(var j=0;j<130;j++)particles.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+0.4,s:Math.random()*0.35+0.08});
   }
-  dna.position.x=7.5;
-  dna.rotation.z=0.35;
-  scene.add(dna);
-
-  // floating particles
-  var pCount=350, pGeo=new THREE.BufferGeometry(), pos=new Float32Array(pCount*3);
-  for(var j=0;j<pCount;j++){pos[j*3]=(Math.random()-0.5)*60;pos[j*3+1]=(Math.random()-0.5)*44;pos[j*3+2]=(Math.random()-0.5)*24;}
-  pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  var particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0x7dd3fc,size:0.09,transparent:true,opacity:0.65}));
-  scene.add(particles);
-
-  scene.add(new THREE.AmbientLight(0xffffff,0.55));
-  var light1=new THREE.PointLight(0x38bdf8,1.6,80); light1.position.set(12,10,14); scene.add(light1);
-  var light2=new THREE.PointLight(0xa78bfa,1.4,80); light2.position.set(-12,-8,14); scene.add(light2);
-
-  var mouseX=0,mouseY=0;
-  window.addEventListener('mousemove',function(e){
-    mouseX=(e.clientX/window.innerWidth-0.5);
-    mouseY=(e.clientY/window.innerHeight-0.5);
-  });
-
-  function resize(){
-    var w=window.innerWidth,h=window.innerHeight;
-    renderer.setSize(w,h);
-    camera.aspect=w/h;
-    camera.updateProjectionMatrix();
-    dna.position.x=w<700?0:7.5;
-    dna.material && 0;
+  function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;makeStrands();}
+  window.addEventListener('resize',resize);resize();
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    particles.forEach(function(p){
+      p.y-=p.s; if(p.y<-4){p.y=H+4;p.x=Math.random()*W;}
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle='rgba(125,211,252,0.55)';ctx.fill();
+    });
+    strands.forEach(function(st){
+      ctx.save();
+      ctx.translate(st.x,H/2);
+      ctx.rotate(st.tilt);
+      ctx.globalAlpha=st.alpha;
+      var steps=Math.floor(st.len/26);
+      for(var i=0;i<=steps;i++){
+        var y=-st.len/2+i*26;
+        var a=st.phase+t*0.0016*st.speed+i*0.42;
+        var x1=Math.sin(a)*st.amp, x2=Math.sin(a+Math.PI)*st.amp;
+        var d1=(Math.cos(a)+1)/2, d2=(Math.cos(a+Math.PI)+1)/2;
+        ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);
+        ctx.strokeStyle='rgba(45,212,191,0.5)';ctx.lineWidth=1.6;ctx.stroke();
+        ctx.beginPath();ctx.arc(x1,y,st.r*(0.55+d1*0.7),0,Math.PI*2);
+        ctx.fillStyle=st.pair[0];ctx.shadowColor=st.pair[0];ctx.shadowBlur=12;ctx.fill();
+        ctx.beginPath();ctx.arc(x2,y,st.r*(0.55+d2*0.7),0,Math.PI*2);
+        ctx.fillStyle=st.pair[1];ctx.shadowColor=st.pair[1];ctx.shadowBlur=12;ctx.fill();
+        ctx.shadowBlur=0;
+      }
+      ctx.restore();
+    });
+    requestAnimationFrame(draw);
   }
-  window.addEventListener('resize',resize);
-  resize();
-
-  var clock=new THREE.Clock();
-  function animate(){
-    requestAnimationFrame(animate);
-    var t=clock.getElapsedTime();
-    dna.rotation.y=t*0.45;
-    dna.position.y=Math.sin(t*0.6)*0.7;
-    particles.rotation.y=t*0.02;
-    camera.position.x+=(mouseX*3-camera.position.x)*0.04;
-    camera.position.y+=(-mouseY*2-camera.position.y)*0.04;
-    camera.lookAt(0,0,0);
-    renderer.render(scene,camera);
-  }
-  animate();
+  requestAnimationFrame(draw);
 })();
 </script>
 </body>
